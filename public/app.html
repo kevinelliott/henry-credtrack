@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CredTrack — Credentialing Dashboard</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-brand">✚ CredTrack <span>BETA</span></div>
+  <div class="nav-links">
+    <button class="nav-link active" onclick="showTab('overview')">Overview</button>
+    <button class="nav-link" onclick="showTab('matrix')">Status Matrix</button>
+    <button class="nav-link" onclick="showTab('providers')">Providers</button>
+    <button class="nav-link" onclick="showTab('tasks')">Action Items</button>
+  </div>
+  <div style="color:var(--muted);font-size:12px;" id="practice-name">Loading...</div>
+</nav>
+
+<div class="app">
+  <!-- OVERVIEW TAB -->
+  <div id="tab-overview">
+    <div id="alert-banner"></div>
+    <div class="kpi-grid" id="kpi-grid"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+      <div>
+        <h2>⚠️ Critical Issues</h2>
+        <div id="critical-issues"></div>
+      </div>
+      <div>
+        <h2>📋 Urgent Action Items</h2>
+        <div id="urgent-tasks"></div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <h2>👥 Provider Quick Status</h2>
+    <div id="provider-quick"></div>
+  </div>
+
+  <!-- MATRIX TAB -->
+  <div id="tab-matrix" class="hidden">
+    <h2>Provider × Payer Credentialing Matrix</h2>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Click any cell to see details or update status.</p>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(34,197,94,0.4)"></div>Active</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(234,179,8,0.4)"></div>Expiring Soon</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(249,115,22,0.4)"></div>Reappointment Due</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(239,68,68,0.4)"></div>Suspended / Expired</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(59,130,246,0.4)"></div>In Progress</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(148,163,184,0.12)"></div>Not Credentialed</div>
+    </div>
+    <div class="matrix-wrap" id="matrix-wrap"></div>
+  </div>
+
+  <!-- PROVIDERS TAB -->
+  <div id="tab-providers" class="hidden">
+    <div id="providers-list"></div>
+    <div id="provider-detail" class="hidden"></div>
+  </div>
+
+  <!-- TASKS TAB -->
+  <div id="tab-tasks" class="hidden">
+    <h2>📋 All Action Items</h2>
+    <div id="tasks-list"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal(event)">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<script>
+const API = '';
+let state = {};
+
+async function fetchAll() {
+  const [dash, matrix, tasks] = await Promise.all([
+    fetch(API + '/api/dashboard').then(r => r.json()),
+    fetch(API + '/api/matrix').then(r => r.json()),
+    fetch(API + '/api/tasks').then(r => r.json())
+  ]);
+  state = { dash, matrix, tasks };
+  renderOverview();
+  renderMatrix();
+  renderProvidersList();
+  renderTasks();
+  document.getElementById('practice-name').textContent = dash.practice.name;
+}
+
+// ── OVERVIEW ──────────────────────────────────────────────────────────────────
+function renderOverview() {
+  const { dash } = state;
+  const alertColors = { CRITICAL: 'critical', HIGH: 'high', MEDIUM: 'medium', CLEAR: 'clear' };
+  const alertIcons = { CRITICAL: '🚨', HIGH: '⚠️', MEDIUM: '🔔', CLEAR: '✅' };
+  const alertTexts = {
+    CRITICAL: `${dash.suspendedCount} credentialing suspension${dash.suspendedCount !== 1 ? 's' : ''} active — estimated ${dash.revAtRisk} in denied claims. Immediate action required.`,
+    HIGH: `Urgent credentialing issues detected. Review action items below.`,
+    MEDIUM: `${dash.expiringCount} credentialing${dash.expiringCount !== 1 ? 's' : ''} expiring soon. Plan renewal now.`,
+    CLEAR: 'All provider credentialings are current. No immediate action needed.'
+  };
+  document.getElementById('alert-banner').innerHTML = `
+    <div class="alert-banner ${alertColors[dash.alertLevel]}">
+      <div class="alert-icon">${alertIcons[dash.alertLevel]}</div>
+      <div>
+        <div class="alert-title">Alert Level: ${dash.alertLevel}</div>
+        <div class="alert-body">${alertTexts[dash.alertLevel]}</div>
+      </div>
+    </div>`;
+
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Suspended / Expired</div><div class="kpi-value red">${dash.suspendedCount}</div><div class="kpi-sub">billing privileges</div></div>
+    <div class="kpi"><div class="kpi-label">Expiring / Reapp. Due</div><div class="kpi-value orange">${dash.expiringCount}</div><div class="kpi-sub">within 90 days</div></div>
+    <div class="kpi"><div class="kpi-label">In Progress</div><div class="kpi-value blue">${dash.inProgressCount}</div><div class="kpi-sub">applications open</div></div>
+    <div class="kpi"><div class="kpi-label">Active & Current</div><div class="kpi-value green">${dash.activeCount}</div><div class="kpi-sub">credentialings</div></div>
+    <div class="kpi"><div class="kpi-label">Open Tasks</div><div class="kpi-value yellow">${dash.openTasks}</div><div class="kpi-sub">${dash.overdueTasks} overdue</div></div>
+    <div class="kpi"><div class="kpi-label">Revenue at Risk</div><div class="kpi-value red" style="font-size:18px;">${dash.revAtRisk}</div><div class="kpi-sub">from suspensions</div></div>`;
+
+  const ciEl = document.getElementById('critical-issues');
+  if (dash.criticalIssues.length === 0) {
+    ciEl.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:12px 0;">No critical issues. ✅</div>';
+  } else {
+    ciEl.innerHTML = dash.criticalIssues.map(ci => `
+      <div class="task-row overdue" style="margin-bottom:8px;">
+        <div class="task-icon">🔴</div>
+        <div class="task-body">
+          <div class="task-title">${ci.message}</div>
+          <div class="task-meta">${ci.type.replace(/_/g,' ')}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  const urgentTasks = state.tasks.filter(t => t.type === 'urgent_action' && t.status !== 'closed');
+  const utEl = document.getElementById('urgent-tasks');
+  if (urgentTasks.length === 0) {
+    utEl.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:12px 0;">No urgent action items. ✅</div>';
+  } else {
+    utEl.innerHTML = urgentTasks.map(t => renderTaskRow(t, true)).join('');
+  }
+
+  renderProviderQuick();
+}
+
+function renderProviderQuick() {
+  const { matrix } = state;
+  let html = '<div class="table-wrap"><table><thead><tr><th>Provider</th><th>Specialty</th><th>License</th><th>DEA</th><th>Payer Status</th><th></th></tr></thead><tbody>';
+  for (const p of matrix.providers) {
+    const pCreds = matrix.matrix[p.id];
+    let suspended = 0, active = 0;
+    for (const v of Object.values(pCreds)) {
+      if (v === 'suspended' || v === 'expired') suspended++;
+      else if (v === 'active') active++;
+    }
+    const licSt = p.licenseStatus || 'ok';
+    const licBadge = licSt === 'expired' ? '<span class="badge red">EXPIRED</span>' :
+                     licSt === 'critical' ? `<span class="badge orange">${p.licenseDaysLeft}d</span>` :
+                     licSt === 'warning' ? `<span class="badge yellow">${p.licenseDaysLeft}d</span>` :
+                     '<span class="badge green">OK</span>';
+    const deaBadge = !p.deaExpiry ? '<span class="badge gray">N/A</span>' :
+                     p.deaStatus === 'critical' ? `<span class="badge orange">${p.deaDaysLeft}d</span>` :
+                     p.deaStatus === 'expired' ? '<span class="badge red">EXPIRED</span>' :
+                     '<span class="badge green">OK</span>';
+    const payerStr = suspended > 0
+      ? `<span class="badge red">${suspended} SUSPENDED</span> <span class="badge green">${active} active</span>`
+      : `<span class="badge green">${active} active</span>`;
+    html += `<tr>
+      <td style="font-weight:600;">${p.name}</td>
+      <td style="color:var(--muted)">${p.specialty}</td>
+      <td>${licBadge}</td>
+      <td>${deaBadge}</td>
+      <td>${payerStr}</td>
+      <td><button class="btn btn-secondary btn-sm" onclick="viewProvider('${p.id}')">View →</button></td>
+    </tr>`;
+  }
+  html += '</tbody></table></div>';
+  document.getElementById('provider-quick').innerHTML = html;
+}
+
+// ── MATRIX ────────────────────────────────────────────────────────────────────
+function renderMatrix() {
+  const { matrix } = state;
+  const labels = {
+    active: '✓ Active', expiring_soon: '⏰ Expiring', reappointment_overdue: '🔴 Overdue', reappointment_due: '⚡ Reapp',
+    suspended: '🚫 SUSP', expired: '❌ EXP', in_progress: '⏳ Pending', not_credentialed: '— None', unknown: '?'
+  };
+  let html = '<table class="matrix-table"><thead><tr><th>Provider</th>';
+  for (const pay of matrix.payers) html += `<th>${pay.shortName}</th>`;
+  html += '</tr></thead><tbody>';
+  for (const p of matrix.providers) {
+    html += `<tr><td class="provider-name">${p.name}<br><span style="font-size:11px;color:var(--muted);font-weight:400">${p.specialty}</span></td>`;
+    for (const pay of matrix.payers) {
+      const st = matrix.matrix[p.id][pay.id] || 'unknown';
+      html += `<td class="matrix-cell mc-${st}" title="${p.name} × ${pay.name}" onclick="showCredModal('${p.id}','${pay.id}')">${labels[st] || st}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('matrix-wrap').innerHTML = html;
+}
+
+// ── PROVIDERS ─────────────────────────────────────────────────────────────────
+function renderProvidersList() {
+  const { matrix } = state;
+  let html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;">';
+  for (const p of matrix.providers) {
+    const pCreds = matrix.matrix[p.id];
+    let issues = 0;
+    for (const v of Object.values(pCreds)) { if (v === 'suspended' || v === 'expired' || v === 'reappointment_overdue') issues++; }
+    const licSt = p.licenseStatus || 'ok';
+    const alertColor = licSt === 'expired' || issues > 0 ? 'var(--red)' : licSt === 'critical' ? 'var(--orange)' : 'var(--green)';
+    html += `<div class="card" style="cursor:pointer;border-color:${issues > 0 || licSt === 'expired' ? 'rgba(239,68,68,0.3)' : 'var(--border)'}" onclick="viewProvider('${p.id}')">
+      <div class="card-header">
+        <div>
+          <div class="card-title">${p.name}</div>
+          <div class="card-sub">${p.specialty} • NPI ${p.npi}</div>
+        </div>
+        <div style="font-size:22px;">${issues > 0 || licSt === 'expired' ? '⚠️' : '✅'}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${licSt === 'expired' ? '<span class="badge red">License EXPIRED</span>' : licSt === 'critical' ? `<span class="badge orange">License ${p.licenseDaysLeft}d</span>` : '<span class="badge green">License OK</span>'}
+        ${issues > 0 ? `<span class="badge red">${issues} payer issue${issues !== 1 ? 's' : ''}</span>` : '<span class="badge green">All payers OK</span>'}
+      </div>
+    </div>`;
+  }
+  html += '</div>';
+  document.getElementById('providers-list').innerHTML = html;
+}
+
+async function viewProvider(pid) {
+  showTab('providers');
+  const res = await fetch(API + '/api/provider/' + pid);
+  const data = await res.json();
+  document.getElementById('providers-list').classList.add('hidden');
+  const detail = document.getElementById('provider-detail');
+  detail.classList.remove('hidden');
+
+  const licColors = { expired: 'red', critical: 'orange', warning: 'yellow', ok: 'green' };
+  const deaColors = { expired: 'red', critical: 'orange', warning: 'yellow', ok: 'green', na: 'gray' };
+  const credLabels = { active: '✓ Active', expiring_soon: '⏰ Expiring', reappointment_overdue: '🔴 Overdue', reappointment_due: '⚡ Reapp Due', suspended: '🚫 Suspended', expired: '❌ Expired', in_progress: '⏳ In Progress', not_credentialed: '— Not Credentialed' };
+  const credColors = { active: 'green', expiring_soon: 'yellow', reappointment_overdue: 'red', reappointment_due: 'orange', suspended: 'red', expired: 'red', in_progress: 'blue', not_credentialed: 'gray' };
+
+  let credsHtml = data.credsByPayer.map(cb => {
+    const c = cb.cred;
+    const st = cb.statusCode;
+    return `<div class="cred-card" style="${st === 'suspended' || st === 'expired' || st === 'reappointment_overdue' ? 'border-color:rgba(239,68,68,0.3);' : ''}">
+      <div class="cred-payer" style="color:${cb.payer.color || 'var(--teal-light)'}">${cb.payer.name}</div>
+      <span class="badge ${credColors[st] || 'gray'}">${credLabels[st] || st}</span>
+      <div class="cred-detail">
+        ${c.effectiveDate ? `<div>Effective: ${c.effectiveDate}</div>` : ''}
+        ${c.expiryDate ? `<div>Expires: ${c.expiryDate}</div>` : ''}
+        ${c.reappointmentDue ? `<div>Reapp due: ${c.reappointmentDue}</div>` : ''}
+        ${c.applicationDate ? `<div>Applied: ${c.applicationDate}</div>` : ''}
+        ${c.lastVerified ? `<div>Last verified: ${c.lastVerified}</div>` : ''}
+      </div>
+      ${c.notes ? `<div class="cred-note">${c.notes}</div>` : ''}
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+        ${st === 'suspended' ? `<button class="btn btn-sm btn-primary" onclick="showEmailModal('${data.provider.id}','${cb.payer.id}','reinstatement')">📧 Reinstatement Request</button>` : ''}
+        ${st === 'in_progress' ? `<button class="btn btn-sm btn-secondary" onclick="showEmailModal('${data.provider.id}','${cb.payer.id}','status_check')">📧 Status Check</button>` : ''}
+        ${st === 'reappointment_overdue' || st === 'reappointment_due' ? `<button class="btn btn-sm btn-primary" onclick="showEmailModal('${data.provider.id}','${cb.payer.id}','reappointment')">📧 Submit Reappointment</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  detail.innerHTML = `
+    <button class="btn btn-secondary back-btn" onclick="backToProviders()">← All Providers</button>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title" style="font-size:20px;">${data.provider.name}</div>
+          <div class="card-sub">${data.provider.specialty} • NPI ${data.provider.npi} • Lic ${data.provider.licenseNumber}</div>
+        </div>
+      </div>
+      <div class="provider-grid">
+        <div class="kpi">
+          <div class="kpi-label">CA License</div>
+          <div class="kpi-value ${licColors[data.licenseStatus] || 'gray'}" style="font-size:18px;">${data.licenseStatus === 'expired' ? 'EXPIRED' : data.licenseStatus === 'ok' ? 'Current' : data.licenseDaysLeft + ' days'}</div>
+          <div class="kpi-sub">Expires ${data.provider.licenseExpiry}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">DEA Registration</div>
+          <div class="kpi-value ${deaColors[data.deaStatus] || 'gray'}" style="font-size:18px;">${data.deaStatus === 'na' ? 'N/A' : data.deaStatus === 'ok' ? 'Current' : data.deaStatus === 'critical' ? data.deaDaysLeft + ' days' : data.deaStatus.toUpperCase()}</div>
+          <div class="kpi-sub">${data.provider.deaExpiry ? 'Expires ' + data.provider.deaExpiry : 'No DEA'}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Board Certification</div>
+          <div class="kpi-value ${data.boardCertStatus === 'warning' ? 'yellow' : 'green'}" style="font-size:18px;">${data.boardCertStatus === 'warning' ? data.boardCertDaysLeft + 'd' : 'Current'}</div>
+          <div class="kpi-sub">Expires ${data.provider.boardCertExpiry}</div>
+        </div>
+      </div>
+    </div>
+    <h2>Payer Credentialing Status</h2>
+    <div class="cred-grid">${credsHtml}</div>
+    ${data.tasks.length > 0 ? `<div class="divider"><h2>📋 Action Items</h2></div><div>${data.tasks.map(t => renderTaskRow(t, false)).join('')}</div>` : ''}`;
+}
+
+function backToProviders() {
+  document.getElementById('providers-list').classList.remove('hidden');
+  document.getElementById('provider-detail').classList.add('hidden');
+  document.getElementById('provider-detail').innerHTML = '';
+}
+
+// ── TASKS ─────────────────────────────────────────────────────────────────────
+function renderTasks() {
+  const groups = [
+    { label: '🔴 Overdue', tasks: state.tasks.filter(t => t.status === 'overdue') },
+    { label: '⚠️ Urgent Actions', tasks: state.tasks.filter(t => t.status === 'open' && t.type === 'urgent_action') },
+    { label: '📋 Follow-Ups', tasks: state.tasks.filter(t => t.status === 'open' && t.type === 'follow_up') },
+    { label: '🔄 Reappointments', tasks: state.tasks.filter(t => t.status === 'open' && t.type === 'reappointment') },
+    { label: '⛔ Blocked', tasks: state.tasks.filter(t => t.status === 'blocked') }
+  ];
+  let html = '';
+  for (const g of groups) {
+    if (g.tasks.length === 0) continue;
+    html += `<h3>${g.label}</h3>`;
+    html += g.tasks.map(t => renderTaskRow(t, false)).join('');
+    html += '<div style="margin-bottom:18px;"></div>';
+  }
+  if (!html) html = '<div style="color:var(--muted);padding:20px;">All action items complete! 🎉</div>';
+  document.getElementById('tasks-list').innerHTML = html;
+}
+
+function renderTaskRow(t, compact) {
+  const dueColors = { overdue: 'red', blocked: 'gray' };
+  const dueColor = t.status === 'overdue' ? 'red' : t.daysUntilDue < 0 ? 'red' : t.daysUntilDue <= 14 ? 'orange' : 'yellow';
+  const dueText = t.daysUntilDue < 0 ? `${Math.abs(t.daysUntilDue)}d overdue` : `due in ${t.daysUntilDue}d`;
+  const icon = t.type === 'urgent_action' ? '🔴' : t.type === 'reappointment' ? '🔄' : t.type === 'follow_up' ? '📞' : '📋';
+  return `<div class="task-row ${t.status}" style="margin-bottom:10px;">
+    <div class="task-icon">${icon}</div>
+    <div class="task-body">
+      <div class="task-title">${t.title}</div>
+      <div class="task-meta">
+        ${t.provider ? t.provider.name : ''}
+        ${t.payer ? ' · ' + t.payer.name : ''}
+        · <span style="color:var(--${dueColor})">${dueText}</span>
+        · <span class="badge ${t.status === 'overdue' ? 'red' : t.status === 'blocked' ? 'gray' : 'orange'}">${t.status.toUpperCase()}</span>
+      </div>
+      ${!compact && t.note ? `<div class="task-note">${t.note}</div>` : ''}
+    </div>
+    ${t.status !== 'closed' && t.status !== 'blocked' ? `<button class="btn btn-sm btn-secondary" onclick="closeTask('${t.id}')">✓ Done</button>` : ''}
+  </div>`;
+}
+
+async function closeTask(taskId) {
+  await fetch(API + '/api/close-task', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId }) });
+  await fetchAll();
+}
+
+// ── EMAIL MODAL ───────────────────────────────────────────────────────────────
+async function showEmailModal(providerId, payerId, type) {
+  const params = new URLSearchParams({ providerId, payerId, type });
+  const data = await fetch(API + '/api/email-template?' + params).then(r => r.json());
+  const modalContent = document.getElementById('modal-content');
+  modalContent.innerHTML = `
+    <div class="modal-header">
+      <div class="modal-title">📧 Email Template: ${data.payer}</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="email-subject">Subject: ${data.subject}</div>
+    <div class="email-preview">${data.body}</div>
+    <div style="margin-top:14px;display:flex;gap:8px;">
+      <button class="btn btn-primary" onclick="copyEmail('${encodeURIComponent(data.subject)}','${encodeURIComponent(data.body)}')">📋 Copy Body</button>
+      <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+    </div>`;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+async function showCredModal(providerId, payerId) {
+  const data = await fetch(API + '/api/matrix').then(r => r.json());
+  const provider = data.providers.find(p => p.id === providerId);
+  const payer = data.payers.find(p => p.id === payerId);
+  const cred = (data.matrix[providerId] && state.matrix) ? null : null;
+  // Just show info + update form
+  const provDetail = await fetch(API + '/api/provider/' + providerId).then(r => r.json());
+  const cb = provDetail.credsByPayer.find(c => c.payer.id === payerId);
+
+  const modalContent = document.getElementById('modal-content');
+  const c = cb ? cb.cred : {};
+  const st = cb ? cb.statusCode : 'unknown';
+  modalContent.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">${provider.name} × ${payer.name}</div>
+        <div style="color:var(--muted);font-size:12px;margin-top:2px;">${provider.specialty}</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <span class="badge ${st === 'active' ? 'green' : st === 'suspended' || st === 'expired' ? 'red' : st === 'in_progress' ? 'blue' : 'gray'}" style="margin-bottom:14px;display:inline-flex">${st.replace(/_/g,' ')}</span>
+    <div style="font-size:13px;color:var(--muted);line-height:1.8;margin-bottom:14px;">
+      ${c.effectiveDate ? `<div>Effective: <strong style="color:var(--text)">${c.effectiveDate}</strong></div>` : ''}
+      ${c.expiryDate ? `<div>Expires: <strong style="color:var(--text)">${c.expiryDate}</strong></div>` : ''}
+      ${c.reappointmentDue ? `<div>Reappointment due: <strong style="color:var(--text)">${c.reappointmentDue}</strong></div>` : ''}
+      ${c.applicationDate ? `<div>Applied: <strong style="color:var(--text)">${c.applicationDate}</strong></div>` : ''}
+      ${c.lastVerified ? `<div>Last verified: <strong style="color:var(--text)">${c.lastVerified}</strong></div>` : ''}
+    </div>
+    ${c.notes ? `<div style="font-size:12px;color:var(--muted);font-style:italic;padding:10px;background:var(--bg);border-radius:6px;margin-bottom:14px;">${c.notes}</div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${st === 'suspended' ? `<button class="btn btn-primary btn-sm" onclick="showEmailModal('${providerId}','${payerId}','reinstatement')">📧 Reinstatement Template</button>` : ''}
+      ${st === 'in_progress' ? `<button class="btn btn-secondary btn-sm" onclick="showEmailModal('${providerId}','${payerId}','status_check')">📧 Status Check Template</button>` : ''}
+      <button class="btn btn-primary btn-sm" onclick="markActive('${providerId}','${payerId}')">✓ Mark Active</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal()">Close</button>
+    </div>`;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+async function markActive(providerId, payerId) {
+  const today = new Date().toISOString().split('T')[0];
+  const twoYears = new Date(Date.now() + 2 * 365.25 * 86400000).toISOString().split('T')[0];
+  await fetch(API + '/api/update-cred', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ providerId, payerId, updates: { status: 'active', effectiveDate: today, expiryDate: twoYears, lastVerified: today } })
+  });
+  closeModal();
+  await fetchAll();
+}
+
+function copyEmail(subjectEnc, bodyEnc) {
+  const text = `Subject: ${decodeURIComponent(subjectEnc)}\n\n${decodeURIComponent(bodyEnc)}`;
+  navigator.clipboard.writeText(text).then(() => alert('Email copied to clipboard!'));
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function showTab(name) {
+  ['overview', 'matrix', 'providers', 'tasks'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+  document.querySelectorAll('.nav-link').forEach((el, i) => {
+    el.classList.toggle('active', ['overview', 'matrix', 'providers', 'tasks'][i] === name);
+  });
+  if (name === 'providers') {
+    document.getElementById('providers-list').classList.remove('hidden');
+    document.getElementById('provider-detail').classList.add('hidden');
+    document.getElementById('provider-detail').innerHTML = '';
+  }
+}
+
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+fetchAll();
+</script>
+</body>
+</html>

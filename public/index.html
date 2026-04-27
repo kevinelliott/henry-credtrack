@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CredTrack — Provider Credentialing Manager for Medical Practices</title>
+<meta name="description" content="Track every provider's credentialing status across all payers. Never lose a billing privilege again. Built for independent and small group medical practices.">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0a0f1e;
+  --surface: #111827;
+  --surface2: #1a2438;
+  --border: #1e3a5f;
+  --text: #f0f6ff;
+  --muted: #8aa3c0;
+  --teal: #0d9488;
+  --teal-light: #2dd4bf;
+  --red: #f87171;
+  --orange: #fb923c;
+  --green: #4ade80;
+  --blue: #60a5fa;
+}
+body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.6; }
+
+/* NAV */
+nav { background: rgba(10,15,30,0.95); border-bottom: 1px solid var(--border); padding: 0 40px; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 10; backdrop-filter: blur(8px); }
+.nav-brand { font-size: 20px; font-weight: 700; color: var(--teal-light); display: flex; align-items: center; gap: 8px; }
+.nav-brand .cross { color: var(--teal-light); font-size: 22px; }
+.nav-cta { background: var(--teal); color: white; border: none; padding: 9px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.nav-cta:hover { background: var(--teal-light); }
+
+/* HERO */
+.hero { max-width: 1100px; margin: 0 auto; padding: 96px 40px 80px; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+.hero-tag { display: inline-flex; align-items: center; gap: 6px; background: rgba(13,148,136,0.12); border: 1px solid rgba(45,212,191,0.2); color: var(--teal-light); font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 100px; margin-bottom: 20px; }
+.hero h1 { font-size: 48px; font-weight: 800; line-height: 1.1; margin-bottom: 20px; }
+.hero h1 span { color: var(--teal-light); }
+.hero-sub { font-size: 18px; color: var(--muted); margin-bottom: 32px; line-height: 1.7; }
+.hero-cta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.btn-primary { background: var(--teal); color: white; border: none; padding: 14px 28px; border-radius: 9px; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary:hover { background: var(--teal-light); }
+.btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 14px 24px; border-radius: 9px; font-size: 15px; cursor: pointer; text-decoration: none; }
+.btn-outline:hover { border-color: var(--teal); color: var(--teal-light); }
+.hero-note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+/* STAT CARD MOCK */
+.hero-mock { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+.mock-header { font-weight: 700; font-size: 15px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+.mock-alert { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px; }
+.mock-alert-title { font-weight: 700; color: var(--red); font-size: 13px; }
+.mock-alert-body { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.mock-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+.mock-kpi { background: var(--surface2); border-radius: 8px; padding: 10px 12px; }
+.mock-kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); margin-bottom: 4px; }
+.mock-kpi-val { font-size: 22px; font-weight: 700; }
+.mock-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(30,58,95,0.5); font-size: 13px; }
+.mock-row:last-child { border-bottom: none; }
+.badge { display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 100px; }
+.badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+.badge-green { background: rgba(34,197,94,0.12); color: var(--green); }
+.badge-blue { background: rgba(59,130,246,0.15); color: var(--blue); }
+.badge-orange { background: rgba(249,115,22,0.12); color: var(--orange); }
+
+/* URGENCY BAR */
+.urgency { background: rgba(239,68,68,0.06); border-top: 1px solid rgba(239,68,68,0.2); border-bottom: 1px solid rgba(239,68,68,0.2); }
+.urgency-inner { max-width: 1100px; margin: 0 auto; padding: 18px 40px; display: flex; align-items: center; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.urgency-stat { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.urgency-num { font-size: 22px; font-weight: 800; color: var(--red); }
+.urgency-div { color: var(--border); }
+
+/* PAIN POINTS */
+.pain { max-width: 1100px; margin: 0 auto; padding: 80px 40px; }
+.pain h2 { font-size: 34px; font-weight: 800; text-align: center; margin-bottom: 12px; }
+.pain-sub { text-align: center; color: var(--muted); margin-bottom: 48px; font-size: 17px; }
+.pain-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.pain-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+.pain-icon { font-size: 28px; margin-bottom: 12px; }
+.pain-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+.pain-body { font-size: 14px; color: var(--muted); line-height: 1.7; }
+.pain-quote { font-size: 13px; color: var(--teal-light); margin-top: 12px; font-style: italic; }
+
+/* HOW IT WORKS */
+.how { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.how-inner { max-width: 1100px; margin: 0 auto; padding: 80px 40px; }
+.how-inner h2 { font-size: 34px; font-weight: 800; text-align: center; margin-bottom: 48px; }
+.how-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.step { text-align: center; }
+.step-num { width: 44px; height: 44px; border-radius: 50%; background: rgba(13,148,136,0.15); border: 2px solid var(--teal); color: var(--teal-light); font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; }
+.step-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.step-body { font-size: 13px; color: var(--muted); }
+
+/* MATRIX PREVIEW */
+.matrix-preview { max-width: 1100px; margin: 0 auto; padding: 80px 40px; }
+.matrix-preview h2 { font-size: 34px; font-weight: 800; text-align: center; margin-bottom: 12px; }
+.matrix-preview-sub { text-align: center; color: var(--muted); margin-bottom: 40px; }
+.matrix-demo { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.matrix-demo table { width: 100%; border-collapse: collapse; }
+.matrix-demo th, .matrix-demo td { padding: 11px 14px; font-size: 13px; border-bottom: 1px solid rgba(30,58,95,0.5); }
+.matrix-demo th { background: var(--surface2); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.matrix-demo .pname { font-weight: 600; }
+.cell-active { color: var(--green); background: rgba(74,222,128,0.08); border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 600; }
+.cell-susp { color: var(--red); background: rgba(248,113,113,0.15); border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 700; }
+.cell-progress { color: var(--blue); background: rgba(96,165,250,0.1); border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 600; }
+.cell-none { color: #374151; background: rgba(30,58,95,0.2); border-radius: 5px; padding: 3px 8px; font-size: 11px; }
+
+/* PRICING */
+.pricing { background: var(--surface); border-top: 1px solid var(--border); }
+.pricing-inner { max-width: 1100px; margin: 0 auto; padding: 80px 40px; }
+.pricing-inner h2 { font-size: 34px; font-weight: 800; text-align: center; margin-bottom: 12px; }
+.pricing-sub { text-align: center; color: var(--muted); margin-bottom: 48px; }
+.pricing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.plan { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 28px; }
+.plan.featured { border-color: var(--teal); background: rgba(13,148,136,0.05); }
+.plan-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--teal-light); margin-bottom: 8px; }
+.plan-name { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+.plan-price { font-size: 40px; font-weight: 800; color: var(--teal-light); }
+.plan-price span { font-size: 16px; color: var(--muted); font-weight: 400; }
+.plan-desc { font-size: 13px; color: var(--muted); margin: 12px 0 20px; }
+.plan-features { list-style: none; font-size: 14px; color: var(--muted); }
+.plan-features li { padding: 5px 0; border-bottom: 1px solid rgba(30,58,95,0.4); display: flex; gap: 8px; align-items: flex-start; }
+.plan-features li::before { content: '✓'; color: var(--teal-light); flex-shrink: 0; }
+.plan-cta { display: block; text-align: center; margin-top: 24px; padding: 12px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.plan-cta-primary { background: var(--teal); color: white; border: none; }
+.plan-cta-primary:hover { background: var(--teal-light); }
+.plan-cta-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+.plan-cta-secondary:hover { border-color: var(--teal); color: var(--teal-light); }
+
+/* CTA */
+.cta-band { max-width: 1100px; margin: 0 auto; padding: 80px 40px; text-align: center; }
+.cta-band h2 { font-size: 36px; font-weight: 800; margin-bottom: 14px; }
+.cta-band p { font-size: 18px; color: var(--muted); margin-bottom: 32px; }
+
+/* WAITLIST */
+.waitlist-form { display: flex; gap: 12px; justify-content: center; max-width: 500px; margin: 0 auto 12px; }
+.waitlist-form input { flex: 1; padding: 12px 16px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; }
+.waitlist-form input:focus { outline: 2px solid var(--teal); }
+.waitlist-note { font-size: 13px; color: var(--muted); }
+
+/* FOOTER */
+footer { background: var(--surface); border-top: 1px solid var(--border); padding: 24px 40px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* RESPONSIVE */
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; gap: 40px; padding: 60px 24px 50px; }
+  .hero h1 { font-size: 36px; }
+  .pain-grid, .how-steps, .pricing-grid { grid-template-columns: 1fr; }
+  nav { padding: 0 20px; }
+  .pain, .how-inner, .matrix-preview, .pricing-inner, .cta-band { padding-left: 24px; padding-right: 24px; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand"><span class="cross">✚</span> CredTrack</div>
+  <a href="/app" class="nav-cta">View Demo →</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div>
+    <div class="hero-tag">🏥 Built for Independent Medical Practices</div>
+    <h1>Stop losing revenue to <span>credentialing gaps</span></h1>
+    <p class="hero-sub">Track every provider's credentialing status across all payers in one dashboard. Know exactly which payers are expiring, suspended, or in process — before a claim gets denied.</p>
+    <div class="hero-cta">
+      <a href="/app" class="btn-primary">See Live Demo →</a>
+      <a href="#pricing" class="btn-outline">View Pricing</a>
+    </div>
+    <p class="hero-note">No credit card required for trial · Cancel anytime</p>
+  </div>
+  <div class="hero-mock">
+    <div class="mock-header">
+      Westside Family Medicine
+      <span style="font-size:12px;background:rgba(239,68,68,0.15);color:#f87171;padding:3px 8px;border-radius:100px;font-weight:600;">CRITICAL</span>
+    </div>
+    <div class="mock-alert">
+      <div class="mock-alert-title">🚨 4 Billing Privileges Suspended</div>
+      <div class="mock-alert-body">Dr. Webb: Anthem, Aetna, UHC, Medi-Cal suspended — license expired Dec 1. Est. $18,600/mo in denied claims.</div>
+    </div>
+    <div class="mock-grid">
+      <div class="mock-kpi"><div class="mock-kpi-label">Suspended</div><div class="mock-kpi-val" style="color:#f87171">4</div></div>
+      <div class="mock-kpi"><div class="mock-kpi-label">Expiring</div><div class="mock-kpi-val" style="color:#fb923c">3</div></div>
+      <div class="mock-kpi"><div class="mock-kpi-label">In Progress</div><div class="mock-kpi-val" style="color:#60a5fa">3</div></div>
+    </div>
+    <div class="mock-row">
+      <span>Dr. Emily Chen</span>
+      <span class="badge badge-orange">Reapp Due</span>
+    </div>
+    <div class="mock-row">
+      <span>Dr. Marcus Webb</span>
+      <span class="badge badge-red">License EXPIRED</span>
+    </div>
+    <div class="mock-row">
+      <span>Dr. Priya Nair</span>
+      <span class="badge badge-orange">DEA 23 days</span>
+    </div>
+    <div class="mock-row">
+      <span>Jessica Park, NP</span>
+      <span class="badge badge-blue">Aetna Pending</span>
+    </div>
+  </div>
+</section>
+
+<!-- URGENCY BAR -->
+<div class="urgency">
+  <div class="urgency-inner">
+    <div class="urgency-stat"><div class="urgency-num">$8K–$15K</div><div>monthly revenue lost per uncredentialed provider per payer</div></div>
+    <div class="urgency-div">|</div>
+    <div class="urgency-stat"><div class="urgency-num">60–120</div><div>days for new credentialing to complete</div></div>
+    <div class="urgency-div">|</div>
+    <div class="urgency-stat"><div class="urgency-num">$500+</div><div>/mo for enterprise credentialing software (Cactus, ProAssurance)</div></div>
+    <div class="urgency-div">|</div>
+    <div class="urgency-stat"><div class="urgency-num">3</div><div>missed reappointments = $0 from that payer for months</div></div>
+  </div>
+</div>
+
+<!-- PAIN POINTS -->
+<section class="pain">
+  <h2>Every practice has this problem.</h2>
+  <p class="pain-sub">Most are managing credentialing in Excel. That's the gap.</p>
+  <div class="pain-grid">
+    <div class="pain-card">
+      <div class="pain-icon">📋</div>
+      <div class="pain-title">The Spreadsheet Swamp</div>
+      <div class="pain-body">One spreadsheet per provider, one per payer, last updated 14 months ago. Nobody actually knows which payers are current and which are one missed reappointment away from suspension.</div>
+      <div class="pain-quote">"I found out Anthem suspended us when the EOBs stopped coming." — Office manager, 6-provider family practice</div>
+    </div>
+    <div class="pain-card">
+      <div class="pain-icon">🚫</div>
+      <div class="pain-title">The Surprise Suspension</div>
+      <div class="pain-body">A provider's state license lapses. Within weeks, most commercial payers suspend billing privileges. Claims deny silently — or you find out on the remittance. By then, you've lost weeks of revenue and triggered a credentialing restart (60–120 days).</div>
+      <div class="pain-quote">"Three months of denied Aetna claims. We didn't catch it until reconciliation." — Billing manager, orthopedic clinic</div>
+    </div>
+    <div class="pain-card">
+      <div class="pain-icon">⏰</div>
+      <div class="pain-title">Missed Reappointment Windows</div>
+      <div class="pain-body">Most payers require reappointment every 2–3 years with a 90-day advance notice period. Missing the window means lapsed participation. For a $450K/year Anthem contract, that's $112K in lost collections while you wait for reinstatement.</div>
+      <div class="pain-quote">"I had the renewal date on a sticky note. It fell off." — Office manager</div>
+    </div>
+    <div class="pain-card">
+      <div class="pain-icon">🐢</div>
+      <div class="pain-title">New Provider Black Holes</div>
+      <div class="pain-body">You hired a new physician 4 months ago. They're seeing patients but not yet credentialed with 3 of your 6 contracted payers. You have no visibility into where each application is — just a thread of unanswered emails to credentialing departments.</div>
+      <div class="pain-quote">"We have no idea where the Cigna application stands. We submitted in February." — Practice administrator</div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how">
+  <div class="how-inner">
+    <h2>How CredTrack works</h2>
+    <div class="how-steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-title">Add your providers</div>
+        <div class="step-body">Enter each provider's license, DEA, board cert, and start date. CredTrack tracks expiry dates automatically.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-title">Map payer relationships</div>
+        <div class="step-body">Add each credentialing relationship: effective date, expiry, reappointment window, status. Takes 15 minutes for a 4-provider practice.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-title">See the status matrix</div>
+        <div class="step-body">One grid showing every provider × every payer — green means active, red means act now. No more spreadsheet archaeology.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-title">Get ahead of renewals</div>
+        <div class="step-body">90/60/30-day alerts for reappointments, expirations, and in-process follow-ups. Pre-written email templates for every action.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MATRIX PREVIEW -->
+<section class="matrix-preview">
+  <h2>The Matrix View</h2>
+  <p class="matrix-preview-sub">At a glance: which providers are credentialed with which payers — and what needs attention.</p>
+  <div class="matrix-demo">
+    <table>
+      <thead>
+        <tr>
+          <th>Provider</th>
+          <th>Anthem</th>
+          <th>Aetna</th>
+          <th>Cigna</th>
+          <th>UHC</th>
+          <th>Medicare</th>
+          <th>Medi-Cal</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="pname">Dr. Emily Chen</td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-progress">⏳ Pending</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-active">✓ Active</span></td></tr>
+        <tr><td class="pname">Dr. Marcus Webb</td><td><span class="cell-susp">🚫 SUSP</span></td><td><span class="cell-susp">🚫 SUSP</span></td><td><span class="cell-none">— None</span></td><td><span class="cell-susp">🚫 SUSP</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-susp">🚫 SUSP</span></td></tr>
+        <tr><td class="pname">Dr. Priya Nair</td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-progress">⏳ Pending</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-none">— None</span></td></tr>
+        <tr><td class="pname">Jessica Park, NP</td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-progress">⏳ Pending</span></td><td><span class="cell-none">— None</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-active">✓ Active</span></td><td><span class="cell-none">— None</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="text-align:center;color:var(--muted);font-size:13px;margin-top:16px;">Every cell is clickable → see expiry dates, notes, email templates, and take action.</p>
+</section>
+
+<!-- PRICING -->
+<section class="pricing" id="pricing">
+  <div class="pricing-inner">
+    <h2>Straightforward pricing</h2>
+    <p class="pricing-sub">One missed reappointment = months of denied claims. CredTrack pays for itself before your first renewal cycle.</p>
+    <div class="pricing-grid">
+      <div class="plan">
+        <div class="plan-tag">Starter</div>
+        <div class="plan-name">Solo Practice</div>
+        <div class="plan-price">$29 <span>/ month</span></div>
+        <div class="plan-desc">For solo or 2-provider practices. Essential tracking at a fair price.</div>
+        <ul class="plan-features">
+          <li>Up to 3 providers</li>
+          <li>Up to 8 payers</li>
+          <li>Status matrix dashboard</li>
+          <li>License & DEA expiry alerts</li>
+          <li>Email reminder templates</li>
+          <li>CSV export</li>
+        </ul>
+        <a href="#waitlist" class="plan-cta plan-cta-secondary">Join Waitlist</a>
+      </div>
+      <div class="plan featured">
+        <div class="plan-tag">Most Popular</div>
+        <div class="plan-name">Group Practice</div>
+        <div class="plan-price">$79 <span>/ month</span></div>
+        <div class="plan-desc">For 3–10 provider practices. Full tracking with team features.</div>
+        <ul class="plan-features">
+          <li>Up to 10 providers</li>
+          <li>Unlimited payers</li>
+          <li>Everything in Starter</li>
+          <li>Reappointment workflow</li>
+          <li>Application status tracking</li>
+          <li>90/60/30-day email alerts</li>
+          <li>Multi-user (3 seats)</li>
+        </ul>
+        <a href="#waitlist" class="plan-cta plan-cta-primary">Join Waitlist</a>
+      </div>
+      <div class="plan">
+        <div class="plan-tag">Enterprise</div>
+        <div class="plan-name">Multi-Location</div>
+        <div class="plan-price">$199 <span>/ month</span></div>
+        <div class="plan-desc">For MSOs and multi-site groups managing large provider rosters.</div>
+        <ul class="plan-features">
+          <li>Unlimited providers</li>
+          <li>Unlimited payers</li>
+          <li>Everything in Group</li>
+          <li>Multiple practice locations</li>
+          <li>Bulk import from CAQH/CSV</li>
+          <li>API access</li>
+          <li>Unlimited seats + SSO</li>
+          <li>Dedicated onboarding</li>
+        </ul>
+        <a href="#waitlist" class="plan-cta plan-cta-secondary">Contact Us</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="cta-band" id="waitlist">
+  <h2>Get early access</h2>
+  <p>We're opening the first 50 practices at 50% off forever. Join the waitlist and we'll reach out within 24 hours.</p>
+  <form class="waitlist-form" onsubmit="handleWaitlist(event)">
+    <input type="email" placeholder="your@clinic.com" required id="waitlist-email">
+    <button type="submit" class="btn-primary" style="white-space:nowrap">Get Early Access</button>
+  </form>
+  <p class="waitlist-note">No spam. No automated sequences. Just a real conversation about your practice's credentialing workflow.</p>
+  <div id="waitlist-confirm" style="display:none;margin-top:16px;color:#4ade80;font-weight:600;font-size:16px;">✓ You're on the list! We'll reach out within 24 hours.</div>
+</section>
+
+<footer>
+  <div style="margin-bottom:8px;">✚ <strong>CredTrack</strong> — Provider Credentialing Management</div>
+  <div>Built for independent and small group medical practices · HIPAA-conscious design</div>
+</footer>
+
+<script>
+function handleWaitlist(e) {
+  e.preventDefault();
+  document.querySelector('.waitlist-form').style.display = 'none';
+  document.getElementById('waitlist-confirm').style.display = 'block';
+  console.log('Waitlist signup:', document.getElementById('waitlist-email').value);
+}
+</script>
+</body>
+</html>
